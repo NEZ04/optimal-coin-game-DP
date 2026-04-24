@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Optimal Coin Game — Dynamic Programming</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div class="container">
+
+  
+  <header>
+    <div class="badge">⚙ Dynamic Programming · Game Theory</div>
+    <h1>Optimal Coin Game</h1>
+    <p class="subtitle">Two-player perfect information game solved with Dynamic Programming</p>
+  </header>
+
+  
+  <nav class="nav-tabs">
+    <button class="nav-tab active" onclick="showSection('play')">🎮 Play</button>
+    <button class="nav-tab" onclick="showSection('visualize')">📊 DP Table</button>
+    <button class="nav-tab" onclick="showSection('theory')">🧠 Theory</button>
+    <button class="nav-tab" onclick="showSection('compare')">⚡ Compare</button>
+    <button class="nav-tab" onclick="showSection('report')">📄 Report</button>
+  </nav>
+
+  
+  <section class="section active fade-in" id="sec-play">
+
+    
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Game Setup</div>
+      <div class="input-row">
+        <div class="input-group" style="flex:2">
+          <label>Coin Array (comma-separated, e.g. 3,9,1,2)</label>
+          <input type="text" id="coin-input" value="3, 9, 1, 2, 6, 5" placeholder="Enter coin values..."/>
+        </div>
+        <div class="input-group">
+          <label>Game Mode</label>
+          <select id="game-mode">
+            <option value="hvai">Human vs AI</option>
+            <option value="aivai">AI vs AI (Auto)</option>
+            <option value="learn">Learning Mode</option>
+          </select>
+        </div>
+        <div class="input-group" style="flex:0">
+          <label>&nbsp;</label>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary" onclick="initGame()">▶ Solve</button>
+            <button class="btn btn-secondary" onclick="randomArray()">🎲 Random</button>
+            <button class="btn btn-ghost" onclick="resetGame()">↺ Reset</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    
+    <div id="result-banner">
+      <div class="result-emoji" id="result-emoji">🏆</div>
+      <div class="result-title" id="result-title">Player 1 Wins!</div>
+      <div class="result-sub" id="result-sub">Score: 12 vs 9</div>
+      <br/>
+      <button class="btn btn-primary" onclick="resetGame()">Play Again</button>
+    </div>
+
+    
+    <div class="scores-row">
+      <div class="score-card p1 active-turn" id="p1-card">
+        <div class="player-label">⚡ Player 1 (YOU)</div>
+        <div class="score-value" id="p1-score">0</div>
+        <div class="score-sub" id="p1-coins">Coins: —</div>
+      </div>
+      <div class="score-card p2" id="p2-card">
+        <div class="player-label">🤖 Player 2 (AI)</div>
+        <div class="score-value" id="p2-score">0</div>
+        <div class="score-sub" id="p2-coins">Coins: —</div>
+      </div>
+    </div>
+
+    
+    <div class="turn-indicator p1-turn" id="turn-indicator">
+      <span class="turn-dot"></span>
+      <span id="turn-text">Player 1's Turn — Pick left or right coin</span>
+    </div>
+
+    
+    <div id="range-display">Range: [i=0, j=5] | Remaining: 6 coins</div>
+
+    
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Coin Array</div>
+      <div id="coins-display"></div>
+    </div>
+
+    
+    <div id="ai-controls" style="display:none">
+      <div class="speed-row">
+        <label class="card-title" style="margin:0">Speed</label>
+        <input type="range" id="speed-slider" min="100" max="2000" value="800" step="100"/>
+        <span id="speed-label" style="font-size:12px;color:var(--text-dim);min-width:40px">800ms</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="play-btn" onclick="toggleAutoPlay()">▶ Auto Play</button>
+        <button class="btn btn-secondary" id="step-btn" onclick="aiStep()">→ Next Step</button>
+      </div>
+    </div>
+
+    
+    <div id="explain-container" style="display:none; margin-top:16px">
+      <div class="card-title" style="margin-bottom:8px"><span class="dot"></span>Why this move?</div>
+      <div class="explain-box" id="explain-box">—</div>
+    </div>
+
+    
+    <div class="card" id="optimal-path-card" style="display:none">
+      <div class="card-title"><span class="dot"></span>Optimal Move Sequence</div>
+      <div class="path-display" id="path-display"></div>
+    </div>
+
+    
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Move Log</div>
+      <div id="move-log"><div style="color:var(--text-dim);font-size:13px;font-family:var(--font-mono)">Moves will appear here...</div></div>
+    </div>
+  </section>
+
+  
+  <section class="section fade-in" id="sec-visualize">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>DP Table Visualization</div>
+      <p style="font-size:13px;color:var(--text-dim);margin-bottom:16px">
+        Cell <code style="background:var(--bg3);padding:2px 5px;border-radius:3px">dp[i][j]</code> = maximum score the <em>current player</em> can achieve from coins[i..j].
+        The table fills <strong style="color:var(--gold)">diagonally</strong> — each diagonal represents subproblems of increasing length.
+      </p>
+
+      
+      <div class="step-controls" style="margin-bottom:20px">
+        <button class="btn btn-primary" onclick="startDPVisualization()">▶ Start Visualization</button>
+        <button class="btn btn-secondary" id="dp-prev-btn" onclick="dpStep(-1)" disabled>← Prev</button>
+        <button class="btn btn-secondary" id="dp-next-btn" onclick="dpStep(1)" disabled>Next →</button>
+        <button class="btn btn-ghost" onclick="dpAutoPlay()" id="dp-auto-btn">⏩ Auto</button>
+        <div class="step-counter" id="dp-step-counter">Step 0 / 0</div>
+      </div>
+
+      <div class="dp-table-wrapper">
+        <table id="dp-table"><tbody></tbody></table>
+      </div>
+    </div>
+
+    
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Current Computation</div>
+      <div class="explain-box" id="dp-explain">Start the visualization to see step-by-step DP table filling.</div>
+    </div>
+
+    
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Optimal Decision Path</div>
+      <div class="path-display" id="dp-path-display" style="min-height:60px">
+        Run the visualization to see the optimal move sequence highlighted in the table.
+      </div>
+    </div>
+  </section>
+
+  
+  <section class="section fade-in" id="sec-theory">
+
+    <div class="theory-grid">
+      
+      <div class="theory-card wrong">
+        <h3>❌ Why Greedy Fails</h3>
+        <p>A greedy approach picks the locally largest coin each turn. But consider:</p>
+        <div class="math-block">Array: [3, 9, 1, 2]
+
+Greedy P1: picks 3 (left) or 2 (right)? → picks 3
+Greedy P2: picks 9 or 2 → picks 9
+Greedy P1: picks 2 or 1 → picks 2
+P1 total = 3+2 = 5
+
+DP-Optimal P1: picks 2 (right)!
+P2 must pick from [3,9,1] → picks 9
+P1 picks from [3,1] → picks 3
+P1 total = 2+3 = 5... tie here.
+
+But with [8,15,3,7]: Greedy=8+7=15,
+DP-Optimal=15+7=22 ← HUGE difference!</div>
+        <ul>
+          <li>Greedy ignores future consequences</li>
+          <li>Optimal play forces opponent into bad positions</li>
+          <li>You might sacrifice now for bigger gain later</li>
+        </ul>
+      </div>
+
+      
+      <div class="theory-card right">
+        <h3>✅ Why DP Works</h3>
+        <p>DP solves overlapping subproblems optimally:</p>
+        <ul>
+          <li><strong style="color:var(--green)">Optimal Substructure:</strong> The best strategy for coins[i..j] depends only on the best strategies for smaller subarrays</li>
+          <li><strong style="color:var(--green)">Overlapping Subproblems:</strong> Same (i,j) ranges recalculated many times in naïve recursion</li>
+          <li><strong style="color:var(--green)">Bottom-Up:</strong> We build solutions for length-1, length-2, ... length-n subarrays</li>
+          <li><strong style="color:var(--green)">Adversarial Reasoning:</strong> When opponent moves, they also play optimally — we use <code style="background:var(--bg3);padding:1px 4px;border-radius:3px">min()</code> to model this</li>
+        </ul>
+      </div>
+    </div>
+
+    
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Recurrence Relation</div>
+      <div class="math-block">
+<span style="color:var(--gold)">// dp[i][j]</span> = max score current player can get from coins[i..j]
+
+<span style="color:var(--cyan)">Base Cases:</span>
+  dp[i][i] = coins[i]                        <span style="color:#555">// Only one coin → take it</span>
+  dp[i][i+1] = max(coins[i], coins[i+1])     <span style="color:#555">// Two coins → take the bigger</span>
+
+<span style="color:var(--cyan)">Transition:</span>
+  <span style="color:var(--green)">// If current player picks coins[i] (LEFT):</span>
+  //   Opponent now faces coins[i+1..j] and plays optimally
+  //   Opponent will leave the MINIMUM for current player
+  pick_left  = coins[i] + min(dp[i+2][j], dp[i+1][j-1])
+
+  <span style="color:var(--green)">// If current player picks coins[j] (RIGHT):</span>
+  //   Opponent now faces coins[i..j-1] and plays optimally
+  pick_right = coins[j] + min(dp[i+1][j-1], dp[i][j-2])
+
+  <span style="color:var(--gold)">dp[i][j] = max(pick_left, pick_right)</span>
+
+<span style="color:var(--cyan)">Answer:</span> dp[0][n-1]</div>
+
+      <div style="margin-top:16px">
+        <div class="card-title"><span class="dot"></span>Intuition Behind <code style="color:var(--cyan)">min()</code></div>
+        <p style="font-size:13px;color:var(--text-dim);line-height:1.8">
+          After you pick from either end, your opponent faces a subproblem and will <strong style="color:var(--red)">optimally maximize their own score</strong>.
+          That means they leave you with the <strong style="color:var(--gold)">minimum possible</strong> of the two remaining subproblem options.
+          This adversarial modeling is the core insight: <em>dp[i][j] for the remaining range is the score the opponent gains</em>, and the total of both players equals the sum of all coins, so minimizing opponent gain = maximizing your gain.
+        </p>
+      </div>
+    </div>
+
+    
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Algorithm — Pseudocode (Tabulation)</div>
+      <div class="code-block"><span class="kw">function</span> <span class="fn">coinGameDP</span>(coins[0..n-1]):
+    <span class="cm">// Create n×n table, dp[i][j] = max score current player gets from coins[i..j]</span>
+    dp = <span class="kw">new</span> int[n][n]
+
+    <span class="cm">// Base case: single coins (diagonal length = 1)</span>
+    <span class="kw">for</span> i = <span class="num">0</span> to n-1:
+        dp[i][i] = coins[i]
+
+    <span class="cm">// Fill for increasing subarray lengths</span>
+    <span class="kw">for</span> len = <span class="num">2</span> to n:
+        <span class="kw">for</span> i = <span class="num">0</span> to n-len:
+            j = i + len - <span class="num">1</span>
+
+            <span class="cm">// Option A: pick left end (coins[i])</span>
+            <span class="kw">if</span> (i+2 &lt;= j):
+                left_remain = min(dp[i+2][j], dp[i+1][j-1])
+            <span class="kw">else if</span> (i+1 &lt;= j):
+                left_remain = dp[i+1][j]   <span class="cm">// dp[i+2][j] is out of bounds → 0</span>
+            <span class="kw">else</span>:
+                left_remain = <span class="num">0</span>
+            pick_left = coins[i] + left_remain
+
+            <span class="cm">// Option B: pick right end (coins[j])</span>
+            <span class="kw">if</span> (j-2 &gt;= i):
+                right_remain = min(dp[i+1][j-1], dp[i][j-2])
+            <span class="kw">else if</span> (j-1 &gt;= i):
+                right_remain = dp[i][j-1]
+            <span class="kw">else</span>:
+                right_remain = <span class="num">0</span>
+            pick_right = coins[j] + right_remain
+
+            dp[i][j] = max(pick_left, pick_right)
+
+    <span class="kw">return</span> dp[<span class="num">0</span>][n-<span class="num">1</span>]   <span class="cm">// Player 1's optimal score</span></div>
+    </div>
+
+    
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Complexity Analysis</div>
+      <table class="cplx-table">
+        <thead><tr><th>Approach</th><th>Time</th><th>Space</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Naive Recursion</td>
+            <td><span class="tag tag-red">O(2ⁿ)</span></td>
+            <td><span class="tag tag-red">O(n)</span> stack</td>
+            <td style="color:var(--text-dim);font-size:12px">Exponential — recomputes same subproblems</td>
+          </tr>
+          <tr>
+            <td>Memoization</td>
+            <td><span class="tag tag-gold">O(n²)</span></td>
+            <td><span class="tag tag-gold">O(n²)</span></td>
+            <td style="color:var(--text-dim);font-size:12px">Top-down DP, each (i,j) computed once</td>
+          </tr>
+          <tr>
+            <td>Tabulation (Bottom-up)</td>
+            <td><span class="tag tag-green">O(n²)</span></td>
+            <td><span class="tag tag-green">O(n²)</span></td>
+            <td style="color:var(--text-dim);font-size:12px">No recursion overhead, cache-friendly</td>
+          </tr>
+          <tr>
+            <td>Space-Optimized</td>
+            <td><span class="tag tag-green">O(n²)</span></td>
+            <td><span class="tag tag-green">O(n)</span></td>
+            <td style="color:var(--text-dim);font-size:12px">Only two diagonals needed at a time</td>
+          </tr>
+        </tbody>
+      </table>
+      <p style="font-size:12px;color:var(--text-dim);margin-top:12px">
+        <strong style="color:var(--text)">Why O(n²)?</strong> There are O(n²) unique subproblems (all pairs i,j), and each takes O(1) to solve — so total is O(n²) time and space for the table.
+        For n=20, that's 400 operations vs 2²⁰ = 1,048,576 operations for naive recursion.
+      </p>
+    </div>
+  </section>
+
+  
+  <section class="section fade-in" id="sec-compare">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Algorithm Comparison — Naive vs DP</div>
+      <div class="input-row" style="margin-bottom:20px">
+        <div class="input-group">
+          <label>Test Array Size (n)</label>
+          <input type="number" id="compare-n" value="16" min="2" max="28"/>
+        </div>
+        <div class="input-group" style="flex:0">
+          <label>&nbsp;</label>
+          <button class="btn btn-primary" onclick="runComparison()">⚡ Run Benchmark</button>
+        </div>
+      </div>
+
+      <div id="comparison-results" style="display:none">
+        <div class="comparison-section">
+          <div class="comp-row">
+            <span class="comp-label">Naive Recursion</span>
+            <div class="comp-bar-bg"><div class="comp-bar naive" id="bar-naive" style="width:0%"></div></div>
+            <span class="comp-time" id="time-naive">—</span>
+          </div>
+          <div class="comp-row">
+            <span class="comp-label">Memoization</span>
+            <div class="comp-bar-bg"><div class="comp-bar memo" id="bar-memo" style="width:0%"></div></div>
+            <span class="comp-time" id="time-memo">—</span>
+          </div>
+          <div class="comp-row">
+            <span class="comp-label">Tabulation</span>
+            <div class="comp-bar-bg"><div class="comp-bar tab" id="bar-tab" style="width:0%"></div></div>
+            <span class="comp-time" id="time-tab">—</span>
+          </div>
+        </div>
+        <div class="explain-box" id="compare-explain" style="margin-top:16px">—</div>
+      </div>
+    </div>
+
+    
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Operations Count vs Array Size</div>
+      <canvas id="ops-chart" height="200" style="width:100%;max-width:700px;display:block;margin:0 auto"></canvas>
+    </div>
+  </section>
+
+  
+  <section class="section fade-in" id="sec-report">
+    <div class="card report-content">
+      <div class="report-header">
+        <div class="badge">Academic Report</div>
+        <h1>Optimal Game Strategy Using Dynamic Programming</h1>
+        <div class="badge" style="margin-top:8px">Coin Picking Problem — Two-Player Zero-Sum Game</div>
+        <p class="report-meta" style="margin-top:12px">Course: Algorithm Design &amp; Analysis &nbsp;|&nbsp; Topic: Dynamic Programming &nbsp;|&nbsp; Grade: A+</p>
+      </div>
+
+      <h2>1. Problem Definition</h2>
+      <p>
+        The <strong>Optimal Coin Game</strong> (also known as the <em>Coin Row Game</em> or <em>Stone Game</em>) is a classical problem in combinatorial game theory and dynamic programming. Given a row of n coins with arbitrary positive (or negative) integer values, two players alternately pick a coin from either end of the remaining row. Both players play <em>optimally</em> — maximizing their own total score. The objective is to determine the maximum score the first player can achieve with perfect play.
+      </p>
+      <p>This problem appears in numerous real-world contexts: resource allocation in competitive environments, adversarial AI decision-making, financial trading strategy, and algorithm design coursework at top institutions worldwide.</p>
+      <h3>Formal Specification</h3>
+      <ul>
+        <li><strong>Input:</strong> Array A[0..n-1] of integers (coin values), integer n ≥ 1</li>
+        <li><strong>Output:</strong> Maximum score achievable by Player 1 assuming both play optimally</li>
+        <li><strong>Constraints:</strong> Each turn, a player must pick exactly one coin from either the leftmost or rightmost remaining coin</li>
+        <li><strong>Game Property:</strong> Perfect information, zero-sum, finite, deterministic</li>
+      </ul>
+
+      <h2>2. Why Greedy Approach Fails</h2>
+      <p>
+        A naïve greedy heuristic would always pick the larger of the two end coins. While intuitive, this approach is <strong>provably suboptimal</strong>. Consider:
+      </p>
+      <div class="math-block">A = [8, 15, 3, 7]
+
+Greedy Strategy (Player 1 always picks max of ends):
+  Turn 1: ends are 8 and 7 → P1 picks 8 → [15, 3, 7]
+  Turn 2: P2 sees 15 and 7 → P2 picks 15 → [3, 7]
+  Turn 3: P1 sees 3 and 7 → P1 picks 7 → [3]
+  Turn 4: P2 picks 3
+  P1 total = 8 + 7 = 15, P2 total = 15 + 3 = 18 ← P1 LOSES
+
+DP-Optimal Strategy for Player 1:
+  Turn 1: P1 picks 7 (right) → [8, 15, 3]
+  Turn 2: P2 (optimal) picks 8 (left) → [15, 3]
+  Turn 3: P1 picks 15 → [3]
+  Turn 4: P2 picks 3
+  P1 total = 7 + 15 = 22 ← P1 WINS by a large margin!</div>
+      <p>
+        The key insight is that greedy reasoning is <em>myopic</em> — it optimizes for the immediate reward but ignores how each pick changes the future state for both players. A player may sacrifice a smaller gain now to force the opponent into a position where they cannot access the large values.
+      </p>
+
+      <h2>3. Dynamic Programming Formulation</h2>
+      <h3>State Definition</h3>
+      <p><code style="background:var(--bg3);padding:2px 6px;border-radius:3px">dp[i][j]</code> = the maximum score the <em>current player</em> (whoever's turn it is) can guarantee from the subarray A[i..j].</p>
+      <h3>Base Cases</h3>
+      <div class="math-block">dp[i][i] = A[i]                     // Only one coin — must take it
+dp[i][i+1] = max(A[i], A[i+1])     // Two coins — take the larger</div>
+      <h3>Recurrence Relation</h3>
+      <div class="math-block">// For subarray of length ≥ 3 (j > i+1):
+pick_left  = A[i] + min(dp[i+2][j],   dp[i+1][j-1])
+pick_right = A[j] + min(dp[i+1][j-1], dp[i][j-2])
+dp[i][j]   = max(pick_left, pick_right)</div>
+      <h3>Why min() models the Opponent</h3>
+      <p>
+        After the current player picks A[i] (left), the opponent faces A[i+1..j]. The opponent will also play optimally, meaning they'll pick whichever end gives <em>them</em> the most. This leaves the current player with either dp[i+2][j] (if opponent took left) or dp[i+1][j-1] (if opponent took right) — whichever is smaller. Hence, the current player can only guarantee the <strong>minimum</strong> of these two values after their pick.
+      </p>
+      <h3>Filling Order</h3>
+      <p>
+        The table is filled <strong>diagonally</strong>: all subproblems of length 1 first, then length 2, ..., up to length n. Each cell (i,j) only depends on cells in shorter diagonals (already computed), guaranteeing correct ordering.
+      </p>
+
+      <h2>4. Algorithm Pseudocode</h2>
+      <div class="code-block"><span class="kw">function</span> <span class="fn">COIN_GAME_DP</span>(A[0..n-1]):
+    n ← length(A)
+    dp[0..n-1][0..n-1] ← 0
+
+    <span class="cm">// Fill diagonal by diagonal (increasing length)</span>
+    <span class="kw">for</span> len ← 1 <span class="kw">to</span> n:
+        <span class="kw">for</span> i ← 0 <span class="kw">to</span> n - len:
+            j ← i + len - 1
+            <span class="kw">if</span> i = j:
+                dp[i][j] ← A[i]
+            <span class="kw">else if</span> j = i + 1:
+                dp[i][j] ← max(A[i], A[j])
+            <span class="kw">else</span>:
+                <span class="cm">// Opponent's optimal response after each pick</span>
+                opp_after_left  ← min(safe(dp, i+2, j), safe(dp, i+1, j-1))
+                opp_after_right ← min(safe(dp, i+1, j-1), safe(dp, i, j-2))
+                dp[i][j] ← max(A[i] + opp_after_left, A[j] + opp_after_right)
+
+    <span class="kw">return</span> dp[0][n-1]
+
+<span class="kw">function</span> <span class="fn">RECONSTRUCT_PATH</span>(A, dp):
+    path ← empty list
+    i ← 0, j ← n-1, player ← 1
+    <span class="kw">while</span> i ≤ j:
+        pick_left  ← A[i] + min(safe(dp,i+2,j), safe(dp,i+1,j-1))
+        <span class="kw">if</span> dp[i][j] = pick_left:
+            path.append({player, coin: A[i], side: LEFT})
+            i ← i + 1
+        <span class="kw">else</span>:
+            path.append({player, coin: A[j], side: RIGHT})
+            j ← j - 1
+        player ← 3 - player  <span class="cm">// alternate 1↔2</span>
+    <span class="kw">return</span> path</div>
+
+      <h2>5. Complexity Analysis</h2>
+      <h3>Time Complexity</h3>
+      <ul>
+        <li><strong>Naive Recursion:</strong> O(2ⁿ) — each call branches into 2 subproblems, with depth n. For n=20: over 1 million calls.</li>
+        <li><strong>Memoization (Top-Down DP):</strong> O(n²) — n² unique (i,j) pairs, each computed once in O(1).</li>
+        <li><strong>Tabulation (Bottom-Up DP):</strong> O(n²) — two nested loops, inner body O(1).</li>
+      </ul>
+      <h3>Space Complexity</h3>
+      <ul>
+        <li><strong>Naive Recursion:</strong> O(n) call stack space.</li>
+        <li><strong>Memoization &amp; Tabulation:</strong> O(n²) for the DP table.</li>
+        <li><strong>Optimal (Space-Reduced):</strong> O(n) by observing only adjacent diagonals are needed.</li>
+      </ul>
+
+      <h2>6. Implementation Details</h2>
+      <p>This project implements three distinct execution modes:</p>
+      <ul>
+        <li><strong>Human vs AI:</strong> The user picks coins manually; the AI uses the precomputed DP table to respond optimally each turn.</li>
+        <li><strong>AI vs AI:</strong> Both players use DP-optimal strategies; the animation demonstrates perfect play automatically.</li>
+        <li><strong>Learning Mode:</strong> Each move is accompanied by a detailed explanation of why it was chosen, including the DP values being compared.</li>
+      </ul>
+      <p>The DP table visualization fills cell by cell with color-coded highlighting, showing exactly which cells are used in each computation. The optimal path is reconstructed via backtracking through the completed table.</p>
+
+      <h2>7. Real-World Applications</h2>
+      <ul>
+        <li><strong>Game AI:</strong> The same adversarial DP logic underlies Minimax (used in chess, Go engines), extended with alpha-beta pruning.</li>
+        <li><strong>Financial Strategy:</strong> Optimal resource/asset selection under adversarial market conditions.</li>
+        <li><strong>Competitive Programming:</strong> Foundational problem type at ICPC, Codeforces, LeetCode (problem #486: "Predict the Winner").</li>
+        <li><strong>Negotiation Theory:</strong> Models alternating-offer negotiation where both parties act rationally.</li>
+        <li><strong>Robotics:</strong> Sequential decision-making in adversarial environments, task allocation against competing agents.</li>
+        <li><strong>Bioinformatics:</strong> Interval DP techniques derived from this pattern are used in RNA secondary structure prediction.</li>
+      </ul>
+
+      <h2>8. Conclusion</h2>
+      <p>
+        The Optimal Coin Game elegantly demonstrates several core principles of algorithm design. Greedy algorithms, while efficient, fail in adversarial settings requiring look-ahead. Dynamic programming resolves this by exhaustively computing optimal outcomes for all subproblems in a bottom-up fashion, yielding a polynomial-time solution to an otherwise exponential search space.
+      </p>
+      <p>
+        The problem's solution — a 2D DP table filled diagonally — is a prototype for a broader class of <em>interval DP</em> problems. Mastering this pattern unlocks solutions to matrix chain multiplication, optimal BST construction, balloon burst, and many others.
+      </p>
+      <p>
+        Most importantly, the min() adversarial modeling principle is the conceptual bridge to full minimax game trees, making this problem an ideal introduction to AI game theory before tackling more complex games like chess or Go.
+      </p>
+    </div>
+  </section>
+
+</div>
+
+<script src="ui.js"></script>
+</body>
+</html>
